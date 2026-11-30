@@ -100,7 +100,10 @@ export async function drain(q: TestQueues, queueName: string, maxPolls = 10): Pr
   return all;
 }
 
-export function wagerEnvelope(data: Record<string, unknown>, messageId = newId()) {
+export function wagerEnvelope(
+  data: Record<string, unknown>,
+  messageId = newId(),
+): { messageId: string; type: string; occurredAt: string; data: Record<string, unknown> } {
   return {
     messageId,
     type: "WagerTransactionRequested",
