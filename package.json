@@ -16,6 +16,7 @@
     "db:status": "bun run src/infrastructure/persistence/migrate.ts status"
   },
   "dependencies": {
+    "@aws-sdk/client-sqs": "^3.1181.0",
     "@mikro-orm/core": "^7.2.13",
     "@mikro-orm/migrations": "^7.2.13",
     "@mikro-orm/nestjs": "^7.1.0",

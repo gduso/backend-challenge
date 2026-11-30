@@ -27,8 +27,8 @@ services:
     volumes:
       - ./docker/localstack/init-sqs.sh:/etc/localstack/init/ready.d/init-sqs.sh:ro
     healthcheck:
-      # ready.d scripts have finished once the DLQ-backed main queue exists
-      test: ["CMD-SHELL", "awslocal sqs get-queue-url --queue-name wager-transactions.fifo >/dev/null 2>&1"]
+      # ready.d script has finished once the last queue it creates exists
+      test: ["CMD-SHELL", "awslocal sqs get-queue-url --queue-name wagering-events.fifo >/dev/null 2>&1"]
       interval: 2s
       timeout: 5s
       retries: 60

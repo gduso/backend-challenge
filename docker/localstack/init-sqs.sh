@@ -26,4 +26,12 @@ awslocal sqs create-queue \
     \"RedrivePolicy\": \"{\\\"deadLetterTargetArn\\\":\\\"$DLQ_ARN\\\",\\\"maxReceiveCount\\\":\\\"$MAX_RECEIVE_COUNT\\\"}\"
   }"
 
-echo "SQS queues ready: $QUEUE_NAME -> $DLQ_NAME (maxReceiveCount=$MAX_RECEIVE_COUNT)"
+# Integration events published by the transactional outbox. FIFO per aggregate
+# (MessageGroupId = aggregateId) with MessageDeduplicationId = eventId, so a
+# re-publication within 5 minutes is dropped by the broker; consumers must
+# still deduplicate by eventId beyond that window.
+awslocal sqs create-queue \
+  --queue-name "wagering-events.fifo" \
+  --attributes FifoQueue=true,ContentBasedDeduplication=false
+
+echo "SQS queues ready: $QUEUE_NAME -> $DLQ_NAME (maxReceiveCount=$MAX_RECEIVE_COUNT), wagering-events.fifo"
