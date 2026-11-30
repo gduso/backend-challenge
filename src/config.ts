@@ -18,6 +18,14 @@ export interface AppConfig {
     consumerName: string;
     /** Receives before an unrecoverable message is moved to the DLQ. Must match the RedrivePolicy. */
     maxReceiveCount: number;
+    /**
+     * Backoff for transient failures, applied by extending the message
+     * visibility: base * 2^(receiveCount-1), capped. With 5s base and 5
+     * receives a message survives ~75s of outage before reaching the DLQ,
+     * where it is kept for replay rather than lost.
+     */
+    retryBaseSeconds: number;
+    retryMaxSeconds: number;
     visibilityTimeoutSeconds: number;
     waitTimeSeconds: number;
     batchSize: number;
@@ -60,6 +68,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       eventsQueueName: env.SQS_EVENTS_QUEUE_NAME ?? "wagering-events.fifo",
       consumerName: env.SQS_CONSUMER_NAME ?? "wager-transactions-consumer",
       maxReceiveCount: int(env.SQS_MAX_RECEIVE_COUNT, 5),
+      retryBaseSeconds: int(env.SQS_RETRY_BASE_SECONDS, 5),
+      retryMaxSeconds: int(env.SQS_RETRY_MAX_SECONDS, 300),
       visibilityTimeoutSeconds: int(env.SQS_VISIBILITY_TIMEOUT_SECONDS, 30),
       waitTimeSeconds: int(env.SQS_WAIT_TIME_SECONDS, 5),
       batchSize: int(env.SQS_BATCH_SIZE, 10),
