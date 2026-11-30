@@ -1,13 +1,20 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app.module";
+import type { INestApplication } from "@nestjs/common";
+import { AppModule, type AppModuleOptions } from "./app.module";
+import { loadConfig } from "./config";
 
-async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+export async function createApp(options: Partial<AppModuleOptions> = {}): Promise<INestApplication> {
+  const config = options.config ?? loadConfig();
+  const app = await NestFactory.create(AppModule.forRoot({ ...options, config }), {
+    logger: ["error", "warn"],
+  });
   app.enableShutdownHooks();
-
-  const port = Number(process.env.PORT ?? 3000);
-  await app.listen(port);
+  return app;
 }
 
-void bootstrap();
+if (import.meta.main) {
+  const app = await createApp();
+  const port = loadConfig().port;
+  await app.listen(port);
+}
