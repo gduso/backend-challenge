@@ -8,9 +8,18 @@
     "start": "bun run src/main.ts",
     "dev": "bun --watch run src/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "test:unit": "bun test test/unit",
+    "test:integration": "bun test test/integration",
+    "db:migrate": "bun run src/infrastructure/persistence/migrate.ts up",
+    "db:rollback": "bun run src/infrastructure/persistence/migrate.ts down",
+    "db:status": "bun run src/infrastructure/persistence/migrate.ts status"
   },
   "dependencies": {
+    "@mikro-orm/core": "^7.2.13",
+    "@mikro-orm/migrations": "^7.2.13",
+    "@mikro-orm/nestjs": "^7.1.0",
+    "@mikro-orm/postgresql": "^7.2.13",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
