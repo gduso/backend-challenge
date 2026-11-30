@@ -29,6 +29,7 @@ import { SqsEventPublisher } from "./infrastructure/messaging/sqs-event-publishe
 import { SqsWagerConsumer } from "./infrastructure/messaging/sqs-wager-consumer";
 import { WorkersService } from "./infrastructure/workers/workers.service";
 import { HealthController } from "./infrastructure/http/health.controller";
+import { MetricsController } from "./infrastructure/http/metrics.controller";
 import { ErrorFilter } from "./infrastructure/http/error.filter";
 import { CorrelationMiddleware } from "./infrastructure/http/correlation.middleware";
 import { ProviderAuthGuard } from "./infrastructure/http/auth.guard";
@@ -62,7 +63,7 @@ export class AppModule implements NestModule {
 
     return {
       module: AppModule,
-      controllers: [HealthController, WalletsController, WageringController],
+      controllers: [HealthController, MetricsController, WalletsController, WageringController],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: LOGGER, useValue: options.logger ?? noopLogger },
@@ -79,9 +80,9 @@ export class AppModule implements NestModule {
         { provide: WagerApplier, useFactory: () => new WagerApplier(config.referenceRetry) },
         {
           provide: SubmitWagerTransaction,
-          inject: [UNIT_OF_WORK, WagerApplier, CLOCK],
-          useFactory: (uow: UnitOfWork, applier: WagerApplier, clock: Clock) =>
-            new SubmitWagerTransaction(uow, applier, clock),
+          inject: [UNIT_OF_WORK, WagerApplier, CLOCK, METRICS],
+          useFactory: (uow: UnitOfWork, applier: WagerApplier, clock: Clock, metrics: Metrics) =>
+            new SubmitWagerTransaction(uow, applier, clock, metrics),
         },
         {
           provide: OpenWallet,

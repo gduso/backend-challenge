@@ -4,6 +4,7 @@ import { WagerTransaction, type WagerTransactionStatus } from "@/domain/wagering
 import { InboxMessage } from "@/domain/messaging/inbox-message";
 import { ConcurrentWriteError, IdempotencyConflictError, InboxPayloadConflictError } from "../errors";
 import type { Clock, UnitOfWork, WageringStore } from "../ports";
+import { noopMetrics, type Metrics } from "../observability";
 import { wagerPayloadHash } from "../payload-hash";
 import type { SubmitWagerCommand } from "./submit-command";
 import type { WagerApplier } from "./wager-applier";
@@ -40,6 +41,7 @@ export class SubmitWagerTransaction {
     private readonly uow: UnitOfWork,
     private readonly applier: WagerApplier,
     private readonly clock: Clock,
+    private readonly metrics: Metrics = noopMetrics,
   ) {}
 
   async execute(command: SubmitWagerCommand, ctx: SubmissionContext): Promise<SubmitWagerResult> {
@@ -54,6 +56,7 @@ export class SubmitWagerTransaction {
       // A concurrent writer committed the same key/message first (only possible
       // when there was no wallet row to lock). Retry once: we will now see it.
       if (error instanceof ConcurrentWriteError) {
+        this.metrics.lockConflict(error.constraint ?? "unique_violation");
         return this.uow.run((store) => this.submit(store, command, payloadHash, ctx));
       }
       throw error;
