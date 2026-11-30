@@ -41,6 +41,21 @@ export interface WageringStore {
   /** INSERT … ON CONFLICT DO NOTHING. Returns the existing row on a duplicate. */
   recordInbox(message: InboxMessage): Promise<{ duplicate: false } | { duplicate: true; existing: InboxMessage }>;
   enqueueOutbox(messages: OutboxMessage[]): void;
+  /**
+   * Claims due, unpublished outbox messages with FOR UPDATE SKIP LOCKED:
+   * concurrent publishers each get a disjoint batch and never wait on each other.
+   */
+  claimDueOutbox(now: Date, limit: number): Promise<OutboxMessage[]>;
+  saveOutbox(message: OutboxMessage): void;
+
+  // --- workers
+  /** PENDING_REFERENCE transactions whose next attempt is due (no lock taken). */
+  findDuePendingReferences(now: Date, limit: number): Promise<{ id: string; walletId: string }[]>;
+}
+
+/** Publishes an outbox message to the broker. Must be safe to call more than once. */
+export interface EventPublisher {
+  publish(message: OutboxMessage): Promise<void>;
 }
 
 export interface UnitOfWork {

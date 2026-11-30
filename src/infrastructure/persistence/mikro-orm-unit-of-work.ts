@@ -20,10 +20,12 @@ import type { UnitOfWork, WageringStore } from "@/application/ports";
 import {
   InboxRecord,
   LedgerEntryRecord,
+  OutboxRecord,
   WagerTransactionRecord,
   WalletRecord,
 } from "./entities";
 import {
+  outboxToDomain,
   outboxToRecord,
   transactionToDomain,
   transactionToRecord,
@@ -91,6 +93,7 @@ class MikroOrmWageringStore implements WageringStore {
   /** Managed records loaded/created in this transaction, keyed by id. */
   private readonly walletRecords = new Map<string, WalletRecord>();
   private readonly transactionRecords = new Map<string, WagerTransactionRecord>();
+  private readonly outboxRecords = new Map<string, OutboxRecord>();
 
   constructor(private readonly em: EntityManager) {}
 
@@ -231,6 +234,33 @@ class MikroOrmWageringStore implements WageringStore {
 
   enqueueOutbox(messages: OutboxMessage[]): void {
     for (const message of messages) this.em.persist(outboxToRecord(message));
+  }
+
+  async claimDueOutbox(now: Date, limit: number): Promise<OutboxMessage[]> {
+    const records = await this.em.find(
+      OutboxRecord,
+      { publishedAt: null, $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }] },
+      { orderBy: { occurredAt: "asc", id: "asc" }, limit, lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE },
+    );
+    for (const record of records) this.outboxRecords.set(record.id, record);
+    return records.map(outboxToDomain);
+  }
+
+  saveOutbox(message: OutboxMessage): void {
+    const record = this.outboxRecords.get(message.id);
+    if (!record) throw new Error(`Outbox message ${message.id} was not claimed in this unit of work`);
+    outboxToRecord(message, record);
+  }
+
+  // --- workers
+
+  async findDuePendingReferences(now: Date, limit: number): Promise<{ id: string; walletId: string }[]> {
+    const records = await this.em.find(
+      WagerTransactionRecord,
+      { status: WagerTransactionStatus.PendingReference, nextReferenceAttemptAt: { $lte: now } },
+      { fields: ["id", "walletId"], orderBy: { nextReferenceAttemptAt: "asc" }, limit, disableIdentityMap: true },
+    );
+    return records.map((r) => ({ id: r.id, walletId: r.walletId }));
   }
 
   // --- helpers

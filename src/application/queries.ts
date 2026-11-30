@@ -16,6 +16,10 @@ export interface WageringReadModel {
    * statement so both come from the same snapshot.
    */
   balanceSnapshot(walletId: string): Promise<{ stored: Money; calculated: Money; entries: number } | null>;
+  /** Age in seconds of the oldest unpublished outbox message (0 when none). */
+  outboxLagSeconds(): Promise<number>;
+  /** Cheap connectivity check for readiness. */
+  ping(): Promise<void>;
 }
 
 export interface LedgerPage {

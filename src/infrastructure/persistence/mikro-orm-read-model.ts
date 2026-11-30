@@ -68,6 +68,22 @@ export class MikroOrmReadModel implements WageringReadModel {
     });
   }
 
+  outboxLagSeconds(): Promise<number> {
+    return this.query(async (em) => {
+      const [row] = await em.execute<{ lag: string | null }[]>(
+        `select extract(epoch from now() - min(occurred_at))::text as lag
+           from outbox_messages where published_at is null`,
+      );
+      return row?.lag ? Math.max(0, Number(row.lag)) : 0;
+    });
+  }
+
+  ping(): Promise<void> {
+    return this.query(async (em) => {
+      await em.execute("select 1");
+    });
+  }
+
   private async query<T>(fn: (em: ReturnType<MikroORM["em"]["fork"]>) => Promise<T>): Promise<T> {
     try {
       return await fn(this.orm.em.fork());
