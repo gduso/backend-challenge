@@ -1,7 +1,7 @@
 import type { INestApplication } from "@nestjs/common";
 import { createApp } from "@/main";
 import { loadConfig, type AppConfig } from "@/config";
-import type { Logger, Metrics } from "@/application/observability";
+import { noopLogger, type Logger, type Metrics } from "@/application/observability";
 import { TEST_DATABASE_URL } from "./database";
 
 export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
@@ -28,7 +28,11 @@ export interface TestServer {
 export async function startTestServer(
   options: { config?: AppConfig; logger?: Logger; metrics?: Metrics } = {},
 ): Promise<TestServer> {
-  const app = await createApp({ config: options.config ?? testConfig(), logger: options.logger, metrics: options.metrics });
+  const app = await createApp({
+    config: options.config ?? testConfig(),
+    logger: options.logger ?? noopLogger,
+    metrics: options.metrics,
+  });
   await app.listen(0);
   const url = (await app.getUrl()).replace("[::1]", "localhost");
 
