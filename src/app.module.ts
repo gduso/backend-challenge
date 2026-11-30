@@ -19,7 +19,16 @@ import { ReconcileWallet } from "./application/wallets/reconcile-wallet";
 import { createOrmConfig } from "./infrastructure/persistence/mikro-orm.config";
 import { MikroOrmUnitOfWork } from "./infrastructure/persistence/mikro-orm-unit-of-work";
 import { MikroOrmReadModel } from "./infrastructure/persistence/mikro-orm-read-model";
-import { CLOCK, CONFIG, LOGGER, METRICS, ORM, READ_MODEL, UNIT_OF_WORK } from "./infrastructure/tokens";
+import { CLOCK, CONFIG, LOGGER, METRICS, ORM, READ_MODEL, SQS_CLIENT, UNIT_OF_WORK } from "./infrastructure/tokens";
+import type { SQSClient } from "@aws-sdk/client-sqs";
+import { PublishOutbox } from "./application/messaging/publish-outbox";
+import { ConsumeWagerMessage } from "./application/messaging/consume-wager-message";
+import { ProcessPendingReferences } from "./application/wagering/process-pending-references";
+import { createSqsClient, QueueUrls } from "./infrastructure/messaging/sqs";
+import { SqsEventPublisher } from "./infrastructure/messaging/sqs-event-publisher";
+import { SqsWagerConsumer } from "./infrastructure/messaging/sqs-wager-consumer";
+import { WorkersService } from "./infrastructure/workers/workers.service";
+import { HealthController } from "./infrastructure/http/health.controller";
 import { ErrorFilter } from "./infrastructure/http/error.filter";
 import { CorrelationMiddleware } from "./infrastructure/http/correlation.middleware";
 import { ProviderAuthGuard } from "./infrastructure/http/auth.guard";
@@ -53,7 +62,7 @@ export class AppModule implements NestModule {
 
     return {
       module: AppModule,
-      controllers: [WalletsController, WageringController],
+      controllers: [HealthController, WalletsController, WageringController],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: LOGGER, useValue: options.logger ?? noopLogger },
@@ -90,6 +99,38 @@ export class AppModule implements NestModule {
           useFactory: (read: WageringReadModel, logger: Logger, metrics: Metrics) =>
             new ReconcileWallet(read, logger, metrics),
         },
+        // --- messaging & workers
+        { provide: SQS_CLIENT, useFactory: () => createSqsClient(config.sqs) },
+        { provide: QueueUrls, inject: [SQS_CLIENT], useFactory: (client: SQSClient) => new QueueUrls(client) },
+        {
+          provide: PublishOutbox,
+          inject: [UNIT_OF_WORK, SQS_CLIENT, QueueUrls, CLOCK, LOGGER, METRICS],
+          useFactory: (uow: UnitOfWork, client: SQSClient, urls: QueueUrls, clock: Clock, logger: Logger, metrics: Metrics) =>
+            new PublishOutbox(uow, new SqsEventPublisher(client, urls, config.sqs.eventsQueueName), clock, logger, metrics, {
+              batchSize: config.outbox.batchSize,
+              backoff: config.outbox.backoff,
+            }),
+        },
+        {
+          provide: ProcessPendingReferences,
+          inject: [UNIT_OF_WORK, WagerApplier, CLOCK, LOGGER, METRICS],
+          useFactory: (uow: UnitOfWork, applier: WagerApplier, clock: Clock, logger: Logger, metrics: Metrics) =>
+            new ProcessPendingReferences(uow, applier, clock, logger, metrics, config.referenceWorker.batchSize),
+        },
+        {
+          provide: ConsumeWagerMessage,
+          inject: [SubmitWagerTransaction, LOGGER, METRICS],
+          useFactory: (submit: SubmitWagerTransaction, logger: Logger, metrics: Metrics) =>
+            new ConsumeWagerMessage(submit, config.sqs.consumerName, logger, metrics),
+        },
+        {
+          provide: SqsWagerConsumer,
+          inject: [SQS_CLIENT, QueueUrls, ConsumeWagerMessage, LOGGER, METRICS],
+          useFactory: (client: SQSClient, urls: QueueUrls, handler: ConsumeWagerMessage, logger: Logger, metrics: Metrics) =>
+            new SqsWagerConsumer(client, urls, handler, config.sqs, logger, metrics),
+        },
+        WorkersService,
+
         ProviderAuthGuard,
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],
