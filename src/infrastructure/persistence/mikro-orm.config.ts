@@ -1,5 +1,6 @@
 import { defineConfig, type Options } from "@mikro-orm/postgresql";
 import { Migrator } from "@mikro-orm/migrations";
+import { ENTITIES } from "./entities";
 import { Migration20261201000100_wallets_and_transactions } from "./migrations/Migration20261201000100_wallets_and_transactions";
 import { Migration20261201000200_wallet_ledger } from "./migrations/Migration20261201000200_wallet_ledger";
 import { Migration20261201000300_inbox_and_outbox } from "./migrations/Migration20261201000300_inbox_and_outbox";
@@ -24,7 +25,7 @@ export function createOrmConfig(overrides: OrmConfigOverrides = {}): Options {
       overrides.clientUrl ??
       process.env.DATABASE_URL ??
       "postgres://wagering:wagering@localhost:5432/wagering",
-    entities: overrides.entities ?? [],
+    entities: overrides.entities ?? ENTITIES,
     extensions: [Migrator],
     discovery: { warnWhenNoEntities: false },
     forceUtcTimezone: true,
