@@ -1,0 +1,8 @@
+node_modules
+.git
+test
+coverage
+*.log
+.env
+.env.*
+docker

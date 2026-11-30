@@ -22,6 +22,8 @@ services:
     environment:
       SERVICES: sqs
       AWS_DEFAULT_REGION: us-east-1
+      # queue URLs use the caller's host (localstack:4566 in-network, localhost:4566 from the host)
+      SQS_ENDPOINT_STRATEGY: path
     ports:
       - "${LOCALSTACK_PORT:-4566}:4566"
     volumes:
@@ -32,6 +34,56 @@ services:
       interval: 2s
       timeout: 5s
       retries: 60
+
+  # One-shot: applies pending migrations before any app instance starts.
+  migrate:
+    build: .
+    command: ["bun", "run", "src/infrastructure/persistence/migrate.ts", "up"]
+    environment:
+      DATABASE_URL: postgres://wagering:wagering@postgres:5432/wagering
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # Three identical instances share the same database and queues: every
+  # guarantee (locks, inbox, outbox SKIP LOCKED) must hold across processes.
+  app-1: &app
+    build: .
+    environment: &app-env
+      INSTANCE_ID: app-1
+      PORT: "3000"
+      LOG_LEVEL: info
+      DATABASE_URL: postgres://wagering:wagering@postgres:5432/wagering
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      SQS_ENDPOINT: http://localstack:4566
+    ports:
+      - "3001:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      localstack:
+        condition: service_healthy
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  app-2:
+    <<: *app
+    environment:
+      <<: *app-env
+      INSTANCE_ID: app-2
+    ports:
+      - "3002:3000"
+
+  app-3:
+    <<: *app
+    environment:
+      <<: *app-env
+      INSTANCE_ID: app-3
+    ports:
+      - "3003:3000"
 
 volumes:
   postgres-data:
