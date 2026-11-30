@@ -1,0 +1,25 @@
+{
+  "name": "backend-challenge",
+  "version": "0.1.0",
+  "description": "Distributed wagering processor — NestJS, Bun, PostgreSQL and SQS",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/main.ts",
+    "dev": "bun --watch run src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "bun-types": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}
