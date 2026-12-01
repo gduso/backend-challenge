@@ -109,7 +109,7 @@ sequenceDiagram
   H-->>P: 201 / 200 / 202 / 422 (HTTP) ou ack (SQS)
   O->>DB: SELECT … FOR UPDATE SKIP LOCKED
   O->>E: publica (MessageDeduplicationId = eventId)
-  O->>DB: marca published_at; COMMIT
+  O->>DB: marca published_at e COMMIT
 ```
 
 ## 4. Money
