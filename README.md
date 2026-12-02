@@ -130,27 +130,19 @@ curl -s localhost:3003/wallets/$WALLET/ledger
 curl -s -X POST localhost:3001/wallets/$WALLET/reconciliation
 ```
 
-### Enviando pela fila
+### Filas
 
-```bash
-docker compose exec localstack awslocal sqs send-message \
-  --queue-url http://localhost:4566/000000000000/wager-transactions.fifo \
-  --message-group-id "$WALLET" --message-deduplication-id msg-1 \
-  --message-body "{\"messageId\":\"msg-1\",\"type\":\"WagerTransactionRequested\",\"occurredAt\":\"2026-07-29T15:00:00.000Z\",
-    \"data\":{\"providerId\":\"provider-a\",\"externalTransactionId\":\"win-1\",\"idempotencyKey\":\"provider-a:win-1\",
-    \"playerId\":\"$PLAYER\",\"walletId\":\"$WALLET\",\"roundId\":\"round-987\",\"gameId\":\"fortune-chimp\",
-    \"kind\":\"WIN\",\"money\":{\"amount\":\"50.00\",\"currency\":\"BRL\"}}}"
-
-# eventos publicados pela outbox
-docker compose exec localstack awslocal sqs receive-message \
-  --queue-url http://localhost:4566/000000000000/wagering-events.fifo --max-number-of-messages 10
-```
+Para enviar transações pela fila e ler os eventos da outbox, veja o [roteiro de validação](./docs/api-validation.md).
 
 | Fila | Papel |
 |---|---|
 | `wager-transactions.fifo` | entrada de transações |
 | `wager-transactions-dlq.fifo` | mensagens com falha permanente ou acima de `maxReceiveCount` (5) |
 | `wagering-events.fifo` | eventos de integração publicados pela outbox |
+
+## Roteiro de validação manual
+
+Passo a passo para exercitar, no ambiente completo, idempotência, ledger, fila, inbox, mensagens fora de ordem, concorrência entre instâncias e métricas: [docs/api-validation.md](./docs/api-validation.md). Os comandos são em bash; no Windows, use Git Bash ou WSL.
 
 ## Estrutura
 
