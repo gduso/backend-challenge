@@ -7,7 +7,6 @@ Setup e referência da API no [README](../README.md); decisões e trade-offs no 
 **Pré-requisitos:** `curl`, [`jq`](https://jqlang.org/download/) e Docker Compose v2.
 
 > **Notas**
-> - **Git Bash com o jq do Windows:** esse jq termina as linhas com CRLF, e o `\r` invisível quebra URLs montadas a partir dele. Rode antes de tudo: `jq() { command jq -b "$@"; }`
 > - Fechar o terminal apaga variáveis e funções, mas não os dados: basta rodar de novo a etapa 0 e redefinir `WALLET` com o id já criado.
 > - Os valores esperados supõem que o roteiro é seguido na ordem. Para repeti-lo sobre a mesma base, troque `PROVIDER` e `PLAYER` na etapa 0: os ids externos e as chaves de idempotência derivam deles, então uma nova rodada não colide com a anterior.
 
